@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0B5E9E">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="今日天氣">
+  <title>每日天氣與穿搭小站</title>
+  <link rel="icon" type="image/svg+xml" href="assets/app-icon.svg">
+  <link rel="apple-touch-icon" href="assets/app-icon.svg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="assets/weather.css">
+</head>
+<body class="theme-sunny">
+  <a class="skip-link" href="#main">跳到主要內容</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-icon" id="brand-icon" aria-hidden="true"></span>
+        <div>
+          <span class="brand-title">每日天氣與穿搭小站</span>
+          <span class="brand-date" id="today-date">載入日期中</span>
+        </div>
+      </div>
+
+      <div class="header-tools">
+        <button type="button" class="btn btn-ghost btn-compact" id="btn-open-calibration">
+          體感設定
+        </button>
+        <button type="button" class="btn btn-ghost btn-compact btn-desktop-only" id="btn-motion-toggle" aria-pressed="false">
+          暫停動畫
+        </button>
+        <button type="button" class="btn btn-primary btn-compact" id="btn-refresh">
+          更新
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="container main-content" tabindex="-1">
+    <!-- 第一屏：一眼看完「哪區、冷熱、會不會下雨、推薦穿搭、要不要帶雨具」 -->
+    <section class="hero-card" id="hero-card" aria-labelledby="hero-location-title">
+      <!-- 精簡地區與自動定位列（手機版單行顯示，點「換區」展開選單不佔第一屏空間） -->
+      <div class="hero-loc-bar">
+        <div class="hero-loc-current">
+          <span class="loc-badge" id="loc-status-badge">目前區域</span>
+          <h1 id="hero-location-title" class="hero-location-name">臺北市 中正區</h1>
+        </div>
+
+        <div class="hero-loc-quick">
+          <button type="button" class="pill-btn pill-btn--sm" id="btn-locate">
+            定位
+          </button>
+          <button type="button"
+                  class="pill-btn pill-btn--sm btn-mobile-only"
+                  id="btn-toggle-picker"
+                  aria-expanded="false"
+                  aria-controls="location-form">
+            換區
+          </button>
+        </div>
+
+        <form class="hero-loc-controls" id="location-form" novalidate aria-label="切換顯示地區">
+          <label class="sr-only" for="select-county">選擇縣市</label>
+          <select id="select-county" name="county" aria-label="選擇縣市"></select>
+
+          <label class="sr-only" for="select-district">選擇鄉鎮市區</label>
+          <select id="select-district" name="district" aria-label="選擇鄉鎮市區"></select>
+        </form>
+      </div>
+
+      <!-- 主天氣即時概況 -->
+      <div class="hero-overview">
+        <button type="button"
+                class="hero-icon-btn"
+                id="btn-hero-icon"
+                aria-expanded="false"
+                aria-controls="atmosphere-drawer">
+          <span class="hero-svg-wrap" id="hero-weather-icon" aria-hidden="true"></span>
+          <span class="hero-temp-wrap">
+            <span class="hero-temp-big" id="kpi-now-temp">--°C</span>
+            <span class="hero-weather-label" id="kpi-now-desc">讀取中</span>
+            <span class="hero-icon-hint">點此看細節</span>
+          </span>
+        </button>
+
+        <div class="hero-overview-text">
+          <p class="hero-verdict-line" id="hero-headline">正在為您判斷今日天氣與出門重點</p>
+          <p class="hero-summary" id="summary-text">正在讀取預報資料，請稍候。</p>
+          <p class="hero-meta-sub">
+            <span id="source-badge">Open-Meteo 逐時預報</span>
+            <span>｜更新：<strong id="updated-time">尚未載入</strong></span>
+          </p>
+        </div>
+      </div>
+
+      <!-- 四大出門直覺重點卡（桌機 4 欄、手機 2×2 免捲動第一眼全覽） -->
+      <div class="glance-grid" aria-label="今日出門四大重點">
+        <article class="glance-card">
+          <div class="glance-card__head">
+            <span class="glance-icon" id="glance-icon-temp" aria-hidden="true"></span>
+            <span class="glance-label">冷熱判斷</span>
+          </div>
+          <p class="glance-answer" id="glance-temp-answer">讀取中</p>
+          <p class="glance-sub" id="glance-temp-sub">體感與高低溫計算中</p>
+        </article>
+
+        <article class="glance-card">
+          <div class="glance-card__head">
+            <span class="glance-icon" id="glance-icon-rain" aria-hidden="true"></span>
+            <span class="glance-label">會不會下雨</span>
+          </div>
+          <p class="glance-answer" id="glance-rain-answer">讀取中</p>
+          <p class="glance-sub" id="glance-rain-sub">降雨時段分析中</p>
+        </article>
+
+        <article class="glance-card">
+          <div class="glance-card__head">
+            <span class="glance-icon" id="glance-icon-outfit" aria-hidden="true"></span>
+            <span class="glance-label">推薦穿搭</span>
+          </div>
+          <p class="glance-answer" id="glance-outfit-answer">讀取中</p>
+          <p class="glance-sub" id="glance-outfit-sub">穿搭建議計算中</p>
+        </article>
+
+        <article class="glance-card">
+          <div class="glance-card__head">
+            <span class="glance-icon" id="glance-icon-gear" aria-hidden="true"></span>
+            <span class="glance-label">攜帶雨具</span>
+          </div>
+          <p class="glance-answer" id="glance-gear-answer">讀取中</p>
+          <p class="glance-sub" id="glance-gear-sub">雨具需求評估中</p>
+        </article>
+      </div>
+
+      <!-- 點擊主天氣圖示展開的環境細節抽屜 -->
+      <div class="atmosphere-drawer" id="atmosphere-drawer" hidden>
+        <div class="drawer-grid">
+          <div class="drawer-item">
+            <span class="drawer-label">日出／日落</span>
+            <strong id="detail-sun">--</strong>
+          </div>
+          <div class="drawer-item">
+            <span class="drawer-label">今日紫外線</span>
+            <strong id="detail-uv">--</strong>
+          </div>
+          <div class="drawer-item">
+            <span class="drawer-label">最大風速</span>
+            <strong id="detail-wind">--</strong>
+          </div>
+          <div class="drawer-item">
+            <span class="drawer-label">累積預估雨量</span>
+            <strong id="detail-rain-sum">--</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- 天氣氛圍預覽列 -->
+      <div class="theme-switcher" role="group" aria-label="預覽不同天氣畫面風格">
+        <span class="theme-switcher__label">氛圍預覽：</span>
+        <button type="button" class="pill-btn" data-theme="auto" aria-pressed="true">實際天氣</button>
+        <button type="button" class="pill-btn" data-theme="sunny" aria-pressed="false">晴朗</button>
+        <button type="button" class="pill-btn" data-theme="cloudy" aria-pressed="false">多雲</button>
+        <button type="button" class="pill-btn" data-theme="rainy" aria-pressed="false">降雨</button>
+        <button type="button" class="pill-btn" data-theme="storm" aria-pressed="false">雷雨</button>
+        <button type="button" class="pill-btn" data-theme="night" aria-pressed="false">夜晚</button>
+      </div>
+    </section>
+
+    <!-- 首次使用不遮擋畫面的體感校準提示橫幅 -->
+    <section class="onboarding-banner" id="onboarding-banner" hidden aria-label="個人體感校準提示">
+      <div class="onboarding-banner__text">
+        <h2>還沒設定您的冷熱體感標準嗎？</h2>
+        <p>花 15 秒設定「幾度算冷、幾度算熱」，或用「今天飄雨體感 20°C 怎麼穿」互動題測一下，之後推薦穿搭會更貼近您的感受。</p>
+      </div>
+      <div class="onboarding-banner__actions">
+        <button type="button" class="btn btn-primary" id="btn-banner-slider">設定幾度冷熱</button>
+        <button type="button" class="btn btn-outline" id="btn-banner-quiz">用飄雨情境測一下</button>
+        <button type="button" class="btn btn-ghost" id="btn-banner-dismiss">先略過</button>
+      </div>
+    </section>
+
+    <div id="status-message" class="status-banner" role="status" aria-live="polite"></div>
+
+    <!-- 一、互動逐時降雨與氣溫時間軸 -->
+    <section class="panel-section" aria-labelledby="rain-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="rain-heading">幾點會下雨與逐時變化</h2>
+          <p id="rain-lead" class="section-sub">正在分析今日各時段降雨機率。</p>
+        </div>
+        <button type="button" class="btn btn-outline" id="btn-toggle-hours" aria-pressed="false">
+          顯示全天 24 小時
+        </button>
+      </div>
+
+      <div class="rain-highlights">
+        <ul id="rain-windows" class="rain-window-list" hidden></ul>
+        <p id="rain-next6" class="rain-next6"></p>
+      </div>
+
+      <p class="timeline-tip">點選任一時段卡片，可在下方查看該小時的詳細天氣與出門提醒。</p>
+      <div class="hourly-strip" id="hourly-strip" role="region" aria-label="互動逐時天氣卡片" tabindex="0"></div>
+
+      <article class="slot-detail-card" id="slot-detail-card" aria-live="polite">
+        <div class="slot-detail-icon" id="slot-detail-icon" aria-hidden="true"></div>
+        <div class="slot-detail-body">
+          <h3 id="slot-detail-title">請點選上方任一時段</h3>
+          <p id="slot-detail-metrics" class="slot-detail-metrics"></p>
+          <p id="slot-detail-advice" class="slot-detail-advice"></p>
+        </div>
+      </article>
+
+      <details class="table-disclosure">
+        <summary>展開完整文字表格檢視</summary>
+        <div class="table-wrap" tabindex="0">
+          <table class="wx-table" id="hourly-table">
+            <caption id="hourly-caption">今日逐時預報明細</caption>
+            <thead>
+              <tr>
+                <th scope="col">時段</th>
+                <th scope="col">天氣</th>
+                <th scope="col">氣溫</th>
+                <th scope="col">體感</th>
+                <th scope="col">降雨機率</th>
+                <th scope="col">預估雨量</th>
+                <th scope="col">降雨等級</th>
+              </tr>
+            </thead>
+            <tbody id="hourly-tbody">
+              <tr>
+                <td colspan="7">正在載入資料。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <!-- 二、未來 3 天／5 天天氣與穿搭預測 -->
+    <section class="panel-section" aria-labelledby="forecast-days-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="forecast-days-heading">未來天氣與穿搭預測</h2>
+          <p class="section-sub" id="forecast-days-sub">
+            依您的個人冷熱體感門檻推算未來幾天的穿衣與帶傘重點，點選任一天可查看完整穿搭建議。
+          </p>
+        </div>
+
+        <fieldset class="sensitivity-fieldset">
+          <legend class="sr-only">選擇預報天數</legend>
+          <div class="segmented" id="forecast-range-group" role="group" aria-label="預報天數切換">
+            <button type="button" class="seg-btn" data-days="3" aria-pressed="true">未來 3 天</button>
+            <button type="button" class="seg-btn" data-days="5" aria-pressed="false">未來 5 天</button>
+          </div>
+        </fieldset>
+      </div>
+
+      <p id="forecast-days-note" class="forecast-note" hidden></p>
+
+      <div class="days-grid" id="days-grid" role="region" aria-label="未來每日天氣與穿搭卡片"></div>
+
+      <!-- 點選某一天後的完整穿搭詳情 -->
+      <article class="day-detail-card" id="day-detail-card" aria-live="polite" hidden>
+        <div class="day-detail-head">
+          <div class="day-detail-icon" id="day-detail-icon" aria-hidden="true"></div>
+          <div>
+            <h3 id="day-detail-title">選擇日期的詳細穿搭</h3>
+            <p class="day-detail-metrics" id="day-detail-metrics"></p>
+          </div>
+        </div>
+
+        <div class="day-detail-grid">
+          <div class="day-detail-item">
+            <span class="day-detail-item__icon" id="day-icon-top" aria-hidden="true"></span>
+            <div>
+              <h4>上身穿搭</h4>
+              <p id="day-advice-top"></p>
+            </div>
+          </div>
+          <div class="day-detail-item">
+            <span class="day-detail-item__icon" id="day-icon-layer" aria-hidden="true"></span>
+            <div>
+              <h4>外套與溫差</h4>
+              <p id="day-advice-layer"></p>
+            </div>
+          </div>
+          <div class="day-detail-item">
+            <span class="day-detail-item__icon" id="day-icon-rain" aria-hidden="true"></span>
+            <div>
+              <h4>雨具與鞋款</h4>
+              <p id="day-advice-rain"></p>
+            </div>
+          </div>
+          <div class="day-detail-item">
+            <span class="day-detail-item__icon" id="day-icon-extra" aria-hidden="true"></span>
+            <div>
+              <h4>防曬與風力</h4>
+              <p id="day-advice-extra"></p>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- 三、詳細穿搭與裝備清單（完成體感設定後自動收合） -->
+    <section class="panel-section panel-section--collapsible" aria-labelledby="outfit-heading">
+      <details class="outfit-disclosure" id="outfit-disclosure" open>
+        <summary class="outfit-disclosure__summary">
+          <div class="outfit-disclosure__info">
+            <h2 id="outfit-heading">今日詳細穿搭與裝備清單</h2>
+            <p class="section-sub" id="outfit-profile-summary">
+              目前個人基準：16°C 以下覺得寒冷、26°C 以上覺得炎熱。
+            </p>
+          </div>
+          <span class="outfit-disclosure__toggle" aria-hidden="true">
+            <span class="toggle-when-closed">展開詳細穿搭</span>
+            <span class="toggle-when-open">收合內容</span>
+          </span>
+        </summary>
+
+        <div class="outfit-disclosure__body">
+          <div class="outfit-toolbar">
+            <fieldset class="sensitivity-fieldset">
+              <legend class="sr-only">快速切換個人體感偏好</legend>
+              <div class="segmented" id="sensitivity-group" role="group" aria-label="個人體感偏好">
+                <button type="button" class="seg-btn" data-feel="cold" aria-pressed="false">比較怕冷</button>
+                <button type="button" class="seg-btn" data-feel="normal" aria-pressed="true">一般體感</button>
+                <button type="button" class="seg-btn" data-feel="warm" aria-pressed="false">比較怕熱</button>
+              </div>
+            </fieldset>
+            <button type="button" class="btn btn-outline" id="btn-outfit-calibrate">
+              情境互動校準
+            </button>
+          </div>
+
+          <div class="outfit-grid">
+            <article class="outfit-card">
+              <div class="outfit-card__icon" id="icon-outfit-top" aria-hidden="true"></div>
+              <div class="outfit-card__content">
+                <h3>上身穿搭</h3>
+                <p class="outfit-card__tag" id="tag-outfit-top">計算中</p>
+                <p id="outfit-top">正在計算上身建議。</p>
+              </div>
+            </article>
+
+            <article class="outfit-card">
+              <div class="outfit-card__icon" id="icon-outfit-layer" aria-hidden="true"></div>
+              <div class="outfit-card__content">
+                <h3>外套與溫差</h3>
+                <p class="outfit-card__tag" id="tag-outfit-layer">計算中</p>
+                <p id="outfit-layer">正在計算溫差提醒。</p>
+              </div>
+            </article>
+
+            <article class="outfit-card">
+              <div class="outfit-card__icon" id="icon-outfit-rain" aria-hidden="true"></div>
+              <div class="outfit-card__content">
+                <h3>雨具與鞋款</h3>
+                <p class="outfit-card__tag" id="tag-outfit-rain">計算中</p>
+                <p id="outfit-rain">正在評估雨具需求。</p>
+              </div>
+            </article>
+
+            <article class="outfit-card">
+              <div class="outfit-card__icon" id="icon-outfit-extra" aria-hidden="true"></div>
+              <div class="outfit-card__content">
+                <h3>防曬與配件</h3>
+                <p class="outfit-card__tag" id="tag-outfit-extra">計算中</p>
+                <p id="outfit-extra">正在評估防曬與風速。</p>
+              </div>
+            </article>
+          </div>
+
+          <div class="checklist-box">
+            <div class="checklist-head">
+              <h3>出門裝備快速確認</h3>
+              <span class="checklist-progress" id="checklist-progress">已準備 0 / 0 項</span>
+            </div>
+            <div class="checklist-items" id="checklist-items"></div>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <!-- 四、中央氣象署即時防災降雨雷達圖 -->
+    <section class="panel-section" aria-labelledby="radar-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="radar-heading">即時降雨雷達回波圖</h2>
+          <p class="section-sub">連結中央氣象署防災降雨雷達，已自動對應所選地區，點圖片可放大檢視。</p>
+        </div>
+        <div class="radar-actions">
+          <button type="button" class="btn btn-outline" id="btn-refresh-radar">更新雷達圖</button>
+          <a class="btn btn-outline"
+             href="https://www.cwa.gov.tw/V8/C/W/OBS_Radar_rain.html"
+             target="_blank"
+             rel="noopener"
+             title="前往交通部中央氣象署防災降雨雷達網頁 [另開新視窗]">
+            開啟氣象署原網頁
+          </a>
+        </div>
+      </div>
+
+      <div class="radar-tabs" id="radar-tabs" role="group" aria-label="切換雷達涵蓋範圍">
+        <button type="button" class="tab-btn" data-radar="RCSL" aria-pressed="false">新北樹林（北部）</button>
+        <button type="button" class="tab-btn" data-radar="RCNT" aria-pressed="false">臺中南屯（中部）</button>
+        <button type="button" class="tab-btn" data-radar="RCLY" aria-pressed="false">高雄林園（南部）</button>
+        <button type="button" class="tab-btn" data-radar="TW" aria-pressed="false">全臺整合回波</button>
+      </div>
+
+      <div class="radar-stage">
+        <figure class="radar-figure">
+          <button type="button" class="radar-zoom-btn" id="btn-radar-zoom" aria-label="放大檢視降雨雷達圖">
+            <img id="radar-img"
+                 src=""
+                 alt="交通部中央氣象署即時降雨雷達回波圖"
+                 loading="eager">
+            <span class="radar-zoom-hint">點選圖片放大檢視</span>
+          </button>
+          <figcaption id="radar-caption">正在載入雷達圖。</figcaption>
+        </figure>
+
+        <div id="radar-fallback" class="radar-fallback" hidden>
+          <p>目前無法直接顯示雷達圖檔，可能是網路暫時不穩或圖檔路徑調整。</p>
+          <p>
+            請直接開啟
+            <a href="https://www.cwa.gov.tw/V8/C/W/OBS_Radar_rain.html"
+               target="_blank"
+               rel="noopener"
+               title="前往交通部中央氣象署防災降雨雷達網頁 [另開新視窗]">
+              中央氣象署防災降雨雷達網頁
+            </a>
+            查看最新畫面。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 四、放到手機桌面教學與資料來源設定 -->
+    <section class="panel-section" aria-labelledby="homescreen-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="homescreen-heading">放到手機桌面，起床點一下就看</h2>
+          <p class="section-sub">不需要下載 App，加入手機主畫面後會出現專屬天氣圖示，打開就是全螢幕畫面。</p>
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-install-app" hidden>
+          立即加入手機主畫面
+        </button>
+      </div>
+
+      <div class="install-steps-grid">
+        <article class="install-card">
+          <h3>iPhone（Safari 瀏覽器）</h3>
+          <ol class="install-list">
+            <li>用 Safari 開啟本網站網址。</li>
+            <li>點選畫面下方工具列的「分享」按鈕（方框加向上箭頭）。</li>
+            <li>往下滑並選擇「加入主畫面」，按右上角「新增」即可。</li>
+          </ol>
+        </article>
+        <article class="install-card">
+          <h3>Android（Chrome 瀏覽器）</h3>
+          <ol class="install-list">
+            <li>用 Chrome 開啟本網站網址。</li>
+            <li>點選右上角「三個點」選單（或上方「立即加入手機主畫面」按鈕）。</li>
+            <li>選擇「加到主畫面」或「安裝應用程式」，確認新增即可。</li>
+          </ol>
+        </article>
+      </div>
+
+      <div class="mobile-motion-row">
+        <button type="button" class="btn btn-outline" id="btn-motion-toggle-mobile" aria-pressed="false">
+          暫停天氣圖示動畫
+        </button>
+      </div>
+    </section>
+
+    <!-- 五、選用中央氣象署開放資料授權碼 -->
+    <section class="panel-section" aria-labelledby="settings-heading">
+      <h2 id="settings-heading">資料來源設定（選用）</h2>
+      <details class="settings-box" id="settings-panel">
+        <summary class="settings-summary">切換為中央氣象署開放資料授權碼（選填）</summary>
+        <div class="settings-body">
+          <p>
+            本網站預設使用免金鑰的 Open-Meteo 公開氣象資料，打開即可顯示逐時降雨與穿搭建議。若希望切換為交通部中央氣象署官方預報，可前往
+            <a href="https://opendata.cwa.gov.tw/"
+               target="_blank"
+               rel="noopener"
+               title="開啟中央氣象署氣象資料開放平臺 [另開新視窗]">
+              氣象資料開放平臺
+            </a>
+            免費申請授權碼並貼於下方。
+          </p>
+          <form class="settings-form" id="cwa-settings-form" novalidate>
+            <div class="field-group">
+              <label for="input-cwa-key">中央氣象署開放資料授權碼</label>
+              <input id="input-cwa-key"
+                     name="cwaKey"
+                     type="password"
+                     autocomplete="off"
+                     placeholder="例：CWA-XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX"
+                     aria-describedby="cwa-key-hint">
+              <p class="field-hint" id="cwa-key-hint">授權碼只會由瀏覽器直接向中央氣象署查詢，不會傳送至其他主機。</p>
+              <p class="field-error" id="cwa-key-error" hidden></p>
+            </div>
+            <div class="check-row">
+              <input id="check-remember-key" type="checkbox">
+              <label for="check-remember-key">記住授權碼於本機瀏覽器（共用電腦請勿勾選）</label>
+            </div>
+            <div class="settings-actions">
+              <button type="submit" class="btn btn-primary">套用氣象署預報</button>
+              <button type="button" class="btn btn-outline" id="btn-use-default">恢復預設公開氣象資料</button>
+              <button type="button" class="btn btn-danger" id="btn-clear-key">清除已存授權碼</button>
+            </div>
+          </form>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <!-- 個人體感與穿搭校準互動視窗 -->
+  <dialog class="calib-dialog" id="calibration-dialog" aria-labelledby="calib-title">
+    <div class="dialog-head">
+      <div>
+        <h2 id="calib-title">設定您的個人冷熱體感</h2>
+        <p class="calib-lead">每個人對冷熱的感受不同，設定一次後，每天打開都會依您的標準判斷冷熱與穿搭。</p>
+      </div>
+      <button type="button" class="btn btn-ghost" id="btn-skip-calib">關閉視窗</button>
+    </div>
+
+    <div class="calib-tabs" role="tablist" aria-label="選擇體感設定方式">
+      <button type="button"
+              class="calib-tab"
+              id="tab-slider"
+              role="tab"
+              aria-selected="true"
+              aria-controls="panel-slider">
+        方式一：直接設定幾度冷、幾度熱
+      </button>
+      <button type="button"
+              class="calib-tab"
+              id="tab-quiz"
+              role="tab"
+              aria-selected="false"
+              aria-controls="panel-quiz">
+        方式二：不太確定？用天氣情境互動測一下
+      </button>
+    </div>
+
+    <!-- 方式一：溫度滑桿直接模擬 -->
+    <div id="panel-slider" class="calib-panel" role="tabpanel" aria-labelledby="tab-slider">
+      <div class="slider-card">
+        <div class="slider-row">
+          <div class="slider-header">
+            <label for="range-cold">幾度以下，您會覺得「寒冷」想穿厚外套？</label>
+            <strong class="slider-val" id="val-cold">16°C 以下</strong>
+          </div>
+          <input type="range" id="range-cold" min="10" max="23" step="1" value="16">
+          <div class="slider-scale" aria-hidden="true">
+            <span>10°C（很耐冷）</span>
+            <span>16°C（一般）</span>
+            <span>23°C（非常怕冷）</span>
+          </div>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-header">
+            <label for="range-hot">幾度以上，您會覺得「炎熱」只想穿短袖？</label>
+            <strong class="slider-val" id="val-hot">26°C 以上</strong>
+          </div>
+          <input type="range" id="range-hot" min="20" max="34" step="1" value="26">
+          <div class="slider-scale" aria-hidden="true">
+            <span>20°C（很怕熱）</span>
+            <span>26°C（一般）</span>
+            <span>34°C（很耐熱）</span>
+          </div>
+        </div>
+
+        <div class="check-row">
+          <input type="checkbox" id="check-rain-chill" checked>
+          <label for="check-rain-chill">遇到下雨或飄雨時，我會覺得特別濕冷（系統自動提早提醒加防風保暖外層）</label>
+        </div>
+      </div>
+
+      <div class="calib-preview" aria-live="polite">
+        <h3>即時穿搭區間預覽</h3>
+        <div class="preview-zones">
+          <div class="zone-chip zone-cold">
+            <span class="zone-icon" id="preview-icon-cold" aria-hidden="true"></span>
+            <div>
+              <strong id="preview-cold-range">16°C 以下</strong>
+              <span>寒冷：厚外套或保暖毛衣</span>
+            </div>
+          </div>
+          <div class="zone-chip zone-mild">
+            <span class="zone-icon" id="preview-icon-mild" aria-hidden="true"></span>
+            <div>
+              <strong id="preview-mild-range">17°C ～ 25°C</strong>
+              <span>舒適微涼：薄長袖或洋蔥式薄外套</span>
+            </div>
+          </div>
+          <div class="zone-chip zone-hot">
+            <span class="zone-icon" id="preview-icon-hot" aria-hidden="true"></span>
+            <div>
+              <strong id="preview-hot-range">26°C 以上</strong>
+              <span>炎熱：透氣短袖與輕便下著</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="calib-actions">
+        <button type="button" class="btn btn-primary" id="btn-save-slider">套用我的冷熱門檻</button>
+        <button type="button" class="btn btn-outline" id="btn-goto-quiz">不太確定幾度，改用情境題測測看</button>
+      </div>
+    </div>
+
+    <!-- 方式二：情境互動問答（含飄雨體感穿搭） -->
+    <div id="panel-quiz" class="calib-panel" role="tabpanel" aria-labelledby="tab-quiz" hidden>
+      <p class="quiz-intro">想像以下三個臺灣常見的天氣情境，直接點選最接近您平常會穿的搭配，系統會自動幫您算出冷熱界線。</p>
+
+      <div class="quiz-list" id="quiz-list">
+        <fieldset class="quiz-card">
+          <legend class="quiz-legend">
+            <span class="quiz-badge">情境 1 / 3</span>
+            今天飄著毛毛細雨，體感溫度 20°C、帶點微風，您出門會怎麼穿搭？
+          </legend>
+          <div class="quiz-scene-bar">
+            <span class="quiz-scene-icon" id="quiz-icon-1" aria-hidden="true"></span>
+            <span>天氣條件：飄雨 ｜ 體感 20°C ｜ 濕度偏高</span>
+          </div>
+          <div class="quiz-options" role="group" aria-label="情境一穿搭選擇">
+            <button type="button" class="quiz-opt" data-q="q1" data-val="cold" aria-pressed="false">
+              <span class="quiz-opt__icon" data-outfit-icon="coat" aria-hidden="true"></span>
+              <span class="quiz-opt__text">
+                <strong>保暖長袖＋防風厚外套</strong>
+                <span>飄雨 20°C 覺得濕冷，一定要穿暖一點</span>
+              </span>
+            </button>
+            <button type="button" class="quiz-opt" data-q="q1" data-val="normal" aria-pressed="false">
+              <span class="quiz-opt__icon" data-outfit-icon="jacket" aria-hidden="true"></span>
+              <span class="quiz-opt__text">
+                <strong>薄長袖＋輕薄防潑水外套</strong>
+                <span>微涼剛剛好，有件薄外層擋風擋雨</span>
+              </span>
+            </button>
+            <button type="button" class="quiz-opt" data-q="q1" data-val="warm" aria-pressed="false">
+              <span class="quiz-opt__icon" data-outfit-icon="tshirt" aria-hidden="true"></span>
+              <span class="quiz-opt__text">
+                <strong>短袖＋薄罩衫（或單穿短袖）</strong>
+                <span>20°C 還不會冷，穿太多反而悶熱</span>
+              </span>
+            </button>
+          </div>
+        </fieldset>
+
+        <fieldset class="quiz-card">
+          <legend class="quiz-legend">
+            <span class="quiz-badge">情境 2 / 3</span>
+            傍晚沒有下雨、天空多雲，體感溫度 15°C，您通常會怎麼穿？
+          </legend>
+          <div class="quiz-scene-bar">
+            <span class="quiz-scene-icon" id="quiz-icon-2" aria-hidden="true"></span>
+            <span>天氣條件：多雲無雨 ｜ 體感 15°C ｜ 涼風</span>
+          </div>
+          <div class="quiz-options" role="group" aria-label="情境二穿搭選擇">
+            <button type="button" class="quiz-opt" data-q="q2" data-val="cold" aria-pressed="false">
+              <span class="quiz-opt__icon" data-outfit-icon="coat" aria-hidden="true"></span>
+              <span class="quiz-opt__text">
+                <strong>發熱衣＋毛衣＋厚羽絨外套</strong>
+                <span>15°C 對我來說非常冷，要全副武裝保暖</span>
+              </span>
+            </button>
+            <button type="button" class="quiz-opt" data-q="q2" data-val="normal" aria-pressed="false">
+              <span class="quiz-opt__icon" data-outfit-icon="jacket" aria-hidden="true"></span>
+              <span class="quiz-opt__text">
+                <strong>保暖長袖＋一般防風外套</strong>
+                <span>有點冷，長袖加外套就夠暖</span>
+              </span>
+            </button>
+            <button type="button" class="quiz-opt" data-q="q2" data-val="warm" aria-pressed="false">
+              <span class="quiz-opt__icon" data-outfit-icon="longsleeve" aria-hidden="true"></span>
+              <span class="quiz-opt__text">
+                <strong>薄長袖或大學上衣加輕量薄外套</strong>
+                <span>覺得涼爽舒適，不需要穿到厚重冬衣</span>
+              </span>
+            </button>
+          </div>
+        </fieldset>
+
+        <fieldset class="quiz-card">
+          <legend class="quiz-legend">
+            <span class="quiz-badge">情境 3 / 3</span>
+            白天多雲時晴，體感溫度 26°C、微悶熱，您會怎麼穿搭？
+          </legend>
+          <div class="quiz-scene-bar">
+            <span class="quiz-scene-icon" id="quiz-icon-3" aria-hidden="true"></span>
+            <span>天氣條件：晴時多雲 ｜ 體感 26°C ｜ 濕度 75%</span>
+          </div>
+          <div class="quiz-options" role="group" aria-label="情境三穿搭選擇">
+            <button type="button" class="quiz-opt" data-q="q3" data-val="cold" aria-pressed="false">
+              <span class="quiz-opt__icon" data-outfit-icon="longsleeve" aria-hidden="true"></span>
+              <span class="quiz-opt__text">
+                <strong>薄長袖，或短袖一定要搭薄外套</strong>
+                <span>還沒覺得很熱，室內冷氣或吹風還是會涼</span>
+              </span>
+            </button>
+            <button type="button" class="quiz-opt" data-q="q3" data-val="normal" aria-pressed="false">
+              <span class="quiz-opt__icon" data-outfit-icon="tshirt" aria-hidden="true"></span>
+              <span class="quiz-opt__text">
+                <strong>短袖上衣，進冷氣房才拿薄外套</strong>
+                <span>26°C 剛好適合穿短袖</span>
+              </span>
+            </button>
+            <button type="button" class="quiz-opt" data-q="q3" data-val="warm" aria-pressed="false">
+              <span class="quiz-opt__icon" data-outfit-icon="sun-hat" aria-hidden="true"></span>
+              <span class="quiz-opt__text">
+                <strong>寬鬆排汗短袖＋短褲，已經覺得熱</strong>
+                <span>容易流汗，需要最涼爽透氣的穿搭</span>
+              </span>
+            </button>
+          </div>
+        </fieldset>
+      </div>
+
+      <div class="quiz-result" id="quiz-result" aria-live="polite">
+        <p id="quiz-result-text">請點選上方 3 個情境的穿搭習慣，系統將即時換算您的專屬冷熱門檻。</p>
+      </div>
+
+      <div class="calib-actions">
+        <button type="button" class="btn btn-primary" id="btn-save-quiz">套用測驗結果</button>
+        <button type="button" class="btn btn-outline" id="btn-goto-slider">回到滑桿微調溫度</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 雷達圖放大檢視對話框 -->
+  <dialog class="radar-dialog" id="radar-dialog" aria-labelledby="dialog-title">
+    <div class="dialog-head">
+      <h2 id="dialog-title">降雨雷達放大檢視</h2>
+      <button type="button" class="btn btn-outline" id="btn-close-dialog">關閉視窗</button>
+    </div>
+    <img id="radar-dialog-img" src="" alt="放大的中央氣象署即時降雨雷達回波圖">
+    <p id="radar-dialog-caption" class="dialog-caption"></p>
+  </dialog>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>每日天氣與穿搭小站（個人自用網頁）</p>
+      <p>
+        雷達圖資來源：
+        <a href="https://www.cwa.gov.tw/V8/C/W/OBS_Radar_rain.html"
+           target="_blank"
+           rel="noopener"
+           title="前往中央氣象署防災降雨雷達網頁 [另開新視窗]">
+          交通部中央氣象署
+        </a>
+        ｜逐時預報來源：
+        <a href="https://open-meteo.com/"
+           target="_blank"
+           rel="noopener"
+           title="前往 Open-Meteo 網站 [另開新視窗]">
+          Open-Meteo
+        </a>
+        ｜建議僅供日常參考，劇烈天氣請以氣象署最新特報為準。
+      </p>
+    </div>
+  </footer>
+
+  <script src="assets/locations.js"></script>
+  <script src="assets/icons.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

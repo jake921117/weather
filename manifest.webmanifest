@@ -1,0 +1,18 @@
+{
+  "name": "每日天氣與穿搭小站",
+  "short_name": "今日天氣",
+  "description": "起床第一眼掌握所在區域冷熱、會不會下雨、推薦穿搭與是否攜帶雨具，整合中央氣象署即時降雨雷達。",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#EEF4F9",
+  "theme_color": "#0B5E9E",
+  "lang": "zh-Hant-TW",
+  "icons": [
+    {
+      "src": "assets/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
