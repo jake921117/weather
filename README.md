@@ -1,44 +1,117 @@
-# 每日天氣與穿搭小站
+# 個人資產總額紀錄與趨勢查詢（雲端會員版）
 
-起床拿起手機第一眼就能看懂的個人天氣網頁，整合所在區域自動定位、冷熱判斷、降雨時段、個人化穿搭與帶傘建議，並串接交通部中央氣象署即時防災降雨雷達圖。本網站為個人自用免安裝網頁，與政府機關無關。
+本系統提供個人於手機 Safari 或電腦瀏覽器登錄每日各金融項目與卡費金額、查詢區間趨勢長條圖與次座標軸折線圖，並將會員帳號與歷史帳目保存在 Cloudflare D1 雲端資料庫，解決單機瀏覽器儲存容易因更換裝置、無痕模式或瀏覽器清理快取而遺失的問題。
 
-## 主要功能
+本專案僅供個人自用設計；若未來有計畫作為機關對外服務或供不特定人使用，請先依臺北市政府資通安全管理規定洽請機關資訊單位介入評估。
 
-1. **手機第一眼重點看板（免捲動 2×2 大字格）**：打開頁面直接顯示所在縣市與鄉鎮市區、即時氣溫與一句話結論，並以四張重點卡呈現「冷熱判斷、會不會下雨、推薦穿搭、攜帶雨具」。
-2. **個人冷熱體感校準**：支援兩種設定方式：
-   - **滑桿模擬**：直接設定「幾度以下覺得寒冷」、「幾度以上覺得炎熱」與雨天濕冷提醒。
-   - **天氣情境互動測驗**：提供「飄雨體感 20°C 怎麼穿」等 3 題臺灣常見天氣情境，答完自動換算專屬冷熱門檻。
-3. **當天天氣氛圍與互動圖示**：依即時天氣與時段自動變換天空配色與 SVG 動態圖示（晴朗、多雲、降雨、雷雨、夜晚），點擊主圖示可查看日出日落、紫外線、風速與累積雨量，亦可手動切換氛圍預覽或暫停動畫。
-4. **互動逐時時間軸與裝備清單**：點選任一時段卡片即可查看該小時詳細數值與出門建議；穿搭區附可勾選的出門裝備清單。
-5. **未來 3 天／5 天預報與每日穿搭**：一鍵切換「未來 3 天」或「未來 5 天」，每日卡片顯示日期、天氣圖示、高低溫、降雨機率與穿衣／帶傘重點；點選任一天可查看該日四項完整穿搭建議，並同步連動個人冷熱體感門檻。
-6. **中央氣象署即時防災降雨雷達圖**：自動對應新北樹林、臺中南屯、高雄林園或全臺雷達回波圖，點擊圖片可放大檢視，並提供氣象署原網頁連結。
-7. **支援加入手機主畫面**：內附 `manifest.webmanifest` 與桌面圖示，部署至 HTTPS 網址後即可加入 iPhone／Android 手機桌面，點開即為全螢幕畫面。
+---
 
-## 檔案結構
+## 一、使用技術與套件
 
-```text
-weather/
-├── index.html              主頁面
-├── manifest.webmanifest    手機加入主畫面設定檔
-├── _headers                Cloudflare Pages 安全標頭設定
-├── assets/
-│   ├── app-icon.svg        手機桌面與分頁天氣圖示
-│   ├── weather.css         天氣主題、動態氛圍與手機第一屏 2×2 樣式
-│   ├── locations.js        全臺 22 縣市與主要行政區座標及雷達對應表
-│   ├── icons.js            天氣與穿搭 SVG 圖示產生器
-│   └── app.js              自動定位、體感校準、氣象解析與互動程式
-└── README.md               本說明檔
+- 執行環境：Cloudflare Workers（ES Modules）
+- 雲端資料庫：Cloudflare D1（SQLite）
+- 前端介面：原生 HTML5、CSS3（沿用臺北市政府共用樣式 `tp.css` 並以 `app.css` 延伸手機版型）、原生 JavaScript（無外部前端框架、無外部 CDN 資源、無第三方追蹤碼）
+- 部署工具：Wrangler CLI（透過 `npx wrangler` 執行，無須預先全域安裝）
+- 本機系統需求：Node.js 20 以上（實測環境為 Node.js 26）
+
+---
+
+## 二、專案檔案結構
+
+- `wrangler.jsonc`：Cloudflare Workers 與 D1 資料庫綁定設定檔
+- `schema.sql`：D1 資料庫資料表建立語法參考（系統首次收到請求時也會自動建立不存在的資料表）
+- `src/auth.js`：獨立會員驗證與安全模組（帳號格式檢核、重複帳號推薦、PBKDF2-SHA256 雜湊、失敗鎖定、Session Cookie、CSRF 驗證、操作紀錄）
+- `src/worker.js`：後端 API 路由、跨帳號權限隔離、輸入檢查、安全標頭與靜態資源回應
+- `public/index.html`：前端單頁畫面（會員登入、註冊、忘記密碼重設、填寫紀錄、查詢圖表、紀錄與備份）
+- `public/assets/tp.css`、`public/assets/app.css`：樣式表
+- `public/assets/app.js`：前端操作、備忘錄文字解析、雙軸 SVG 圖表繪製與雲端同步程式
+- `public/manifest.json`、`public/sw.js`、`public/assets/icon-*.png`：iPhone Safari 加入主畫面 PWA 設定（Service Worker 僅快取靜態檔，絕不快取 `/api/*`）
+- `deploy-helper.mjs`、`部署到Cloudflare.bat`：Windows 互動式部署輔助工具
+
+---
+
+## 三、安裝、部署、更新與停止
+
+### 方式 A：在 Windows 直接使用部署輔助工具
+
+1. 開啟專案資料夾 `asset-cloud`。
+2. 在 `部署到Cloudflare.bat` 上按兩下。
+3. 依畫面指示於瀏覽器完成 Cloudflare 登入授權後，工具會自動建立 D1 資料庫 `personal-asset-db`、將資料庫識別碼寫入 `wrangler.jsonc`，並完成部署。
+4. 部署完成後，終端機畫面會顯示專屬網址（格式為 `https://personal-asset-cloud.<您的子網域>.workers.dev`）。
+
+### 方式 B：使用 PowerShell 指令手動操作
+
+```powershell
+cd c:\Users\vz3690\Downloads\websitecheck\asset-cloud
+
+# 1. 登入 Cloudflare 帳號（會開啟瀏覽器授權）
+npx wrangler login
+
+# 2. 建立免費的 Cloudflare D1 雲端資料庫（只需做一次）
+npx wrangler d1 create personal-asset-db
 ```
 
-## 部署到手機
+執行第 2 步後，畫面會顯示一組 `database_id`（例如 `"xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"`）。請打開 `wrangler.jsonc`，將 `REPLACE_WITH_YOUR_D1_DATABASE_ID` 替換為該組識別碼並存檔，接著執行部署：
 
-1. **Cloudflare Pages**：於 Cloudflare `Workers & Pages` → `Create` → `Pages` 連結本 GitHub 儲存庫（Build command 留空、Build output directory 填 `/`）即可取得永久 HTTPS 網址。
-2. **GitHub Pages**：於本儲存庫 `Settings` → `Pages` 將 Branch 設為 `main`、資料夾設為 `/ (root)` 儲存即可取得免費 HTTPS 網址。
-3. **加入手機桌面**：以手機瀏覽器開啟上述網址，iPhone（Safari）點「分享 → 加入主畫面」；Android（Chrome）點「加到主畫面」。
+```powershell
+# 3. 部署至 Cloudflare Workers
+npx wrangler deploy
+```
 
-## 資料來源與隱私
+### 日常更新與本機預覽
 
-- **預設逐時預報**：Open-Meteo 公開氣象 API（免申請金鑰）。
-- **選用官方預報**：可於頁面下方選填中央氣象署氣象資料開放平臺（`https://opendata.cwa.gov.tw/`）免費申請之授權碼，優先查詢 `F-D0047-089` 逐 3 小時預報，備援查詢 `F-C0032-001` 36 小時預報。
-- **雷達圖資**：交通部中央氣象署防災降雨雷達與全臺雷達回波圖（`https://www.cwa.gov.tw/V8/C/W/OBS_Radar_rain.html`）。
-- **隱私說明**：定位僅在瀏覽器本機比對距離，不儲存或傳送原始座標；個人體感設定與上次選擇區域僅存於本機瀏覽器。
+- **更新程式**：修改檔案後，再執行一次 `npx wrangler deploy`（或再次點開 `部署到Cloudflare.bat`），既有 D1 資料庫裡的會員帳號與歷史紀錄皆會完整保留。
+- **本機預覽開發**：執行 `npm run dev`（即 `npx wrangler dev`）。
+- **停止對外服務**：登入 Cloudflare Dashboard（`https://dash.cloudflare.com`）→ 左側選單「Workers & Pages」→ 點進 `personal-asset-cloud` →「設定」即可停用路由或刪除 Worker（刪除 Worker 不會自動刪除 D1 資料庫，可另於「Storage & Databases」→「D1 SQL Database」管理）。
+
+---
+
+## 四、設定檔與資料表說明
+
+設定檔為 `wrangler.jsonc`，不需設定額外密碼或環境變數；資料庫透過 Cloudflare 原生 Binding 名稱 `DB` 綁定。
+
+D1 資料庫包含五張資料表（見 `schema.sql`）：
+
+1. `users`：會員帳號、小寫唯一索引（`username_lower UNIQUE`）、密碼雜湊（`password_hash`）、8 碼西元生日雜湊（`birthday_hash`）、自訂品項欄位清單（`field_defs_json`）。
+2. `sessions`：伺服器端登入憑證雜湊（`token_hash`）、對應會員編號、每條連線獨立的 `csrf_token`、到期時間（7 天）。
+3. `records`：每日資產紀錄，以 `UNIQUE(user_id, record_date)` 確保每位會員每天最多一筆紀錄。
+4. `auth_attempts`：登入與忘記密碼重設之失敗次數與鎖定到期時間。
+5. `audit_logs`：關鍵操作紀錄（註冊、登入成功/失敗、登出、密碼重設、變更密碼、儲存/匯入/刪除紀錄），不記載明文密碼、明文生日或完整金額明細。
+
+---
+
+## 五、帳號、權限與安全設計
+
+- **帳號唯一性與推薦**：每個帳號不分大小寫限一位使用者註冊；重複時由後端產生最接近的候選名稱，查詢資料庫排除已使用名稱後回傳推薦清單。
+- **單向雜湊保存**：密碼與 8 碼西元生日皆使用 Web Crypto API 的 `PBKDF2-SHA256`（100,000 次迭代，Cloudflare Workers 上限）搭配隨機 16 位元組鹽值保存，資料庫與紀錄皆無明文。
+- **跨帳號資料隔離**：所有資料讀寫 API 皆於伺服器端驗證 Session Cookie 並強制帶入 `WHERE user_id = ?`，使用者無法讀取或刪除其他帳號的紀錄。
+- **跨站偽造防護與登出失效**：所有寫入與刪除請求皆須於標頭夾帶該次 Session 對應的 `X-CSRF-Token`；登出或重設密碼時立即從資料庫刪除對應 Session，舊憑證即刻失效。
+- **暴力嘗試鎖定**：登入與忘記密碼重設若連續輸入錯誤達 5 次，鎖定該來源 15 分鐘（回傳 HTTP 429）。
+- **安全回應標頭**：所有回應皆附加 `Content-Security-Policy`（禁止內嵌 script 與 style）、`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: strict-origin-when-cross-origin`；HTTPS 連線附加 HSTS；`/api/*` 回應附加 `Cache-Control: no-store`。
+
+---
+
+## 六、資料備份與還原
+
+### 前端操作（推薦日常使用）
+
+1. 登入後點選「紀錄與備份」分頁。
+2. 點選「匯出備份檔」下載 `.json` 檔案，或點選「複製全部備份文字」另存於個人備忘錄。
+3. 需要還原時，於同一頁選擇「與現有紀錄合併」或「取代目前全部紀錄」匯入該備份檔即可。
+
+### 資料庫層級備份（管理維護用）
+
+```powershell
+# 匯出整個 Cloudflare D1 雲端資料庫為 SQL 檔
+npx wrangler d1 export personal-asset-db --remote --output=backup-d1.sql
+```
+
+建議正式使用前先執行一次匯出與還原測試，確認備份檔可正常復原。
+
+---
+
+## 七、已知限制與注意事項
+
+1. **以 8 碼西元生日重設密碼的風險**：本功能依使用者指定需求實作。若熟知帳號與個人生日的第三方取得網址，仍存在猜測重設密碼的風險。已採取 PBKDF2 雜湊、連續錯誤 5 次鎖定 15 分鐘與重設後強制登出所有舊裝置作為緩解措施，仍建議帳號名稱避免使用真實姓名或公開常用的 ID。
+2. **Cloudflare 免費額度**：Cloudflare Workers 與 D1 免費方案每日讀寫額度極充裕，足以負荷個人與少數親友日常記帳；若日後流量大幅增加，請於 Cloudflare 控制台檢視用量。
+3. **非機關正式上線系統**：本系統未經機關資訊單位弱點掃描、未經數位發展部無障礙檢測（Freego），且未接入市府單一簽入或臺北通。若未來欲轉為機關業務或對外民眾服務使用，須先由機關資訊單位進行資安防護分級、個資告知與檢測程序。
